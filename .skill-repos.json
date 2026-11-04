@@ -1,0 +1,7 @@
+{
+  "slug": "seaharness-media",
+  "displayName": "seaharness-media",
+  "description": "Use one SeaHarness media Gateway for approved image, video, and audio models, reusable uploads, task recovery, and click-to-open Media Preview results.",
+  "releaseVersion": "1.0.8",
+  "authorVersion": null
+}

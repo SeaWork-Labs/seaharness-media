@@ -7,7 +7,7 @@ Use one SeaHarness media Gateway for approved image, video, and audio models, re
 从 GitHub 装（需要本机有 `git`）：
 
 ```bash
-npx skills add SeaWork-Labs/seaharness-media#v1.0.8 --skill seaharness-media
+npx skills add SeaWork-Labs/seaharness-media#v1.0.9 --skill seaharness-media
 ```
 
 从市场索引装（纯 HTTPS，国内网络可达）：

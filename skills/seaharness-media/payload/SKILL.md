@@ -53,44 +53,60 @@ reference is oldest or easiest to access:
   artifact references. If a referenced generation is pending, use its `taskId`
   with `media_task`. Ask the user to upload again only when neither a usable
   artifact URL nor a recoverable task reference exists.
-- Image edits default to `microsoft_gpt_image_2_edit`. Do not use
+- Image generation defaults to `microsoft_gpt_image_2_5_flare`. Image edits
+  default to `microsoft_gpt_image_2_5_flare_edit`. Do not use
   `volces_seedream_5` as the editor unless the user explicitly asks for Seedream.
-- URL and raw Base64 are equivalent input transports for
-  `microsoft_gpt_image_2_edit`; they do not determine which image the user meant. Prefer a
-  generated artifact's HTTPS URL for follow-up edits, and use raw Base64 only
-  when that is the available intended source and it fits the Gateway budget.
+- URL and raw Base64 are equivalent input transports for the Flare editor; they
+  do not determine which image the user meant. Prefer a generated artifact's
+  HTTPS URL for follow-up edits, and use raw Base64 only when that is the
+  available intended source and it fits the Gateway budget.
 
 Keep artifact URLs in tool parameters and out of normal user-facing prose.
 
-## Enabled model catalog
+## Active model policy
 
-The following catalog is synchronized from the configured model-spec service.
-This snapshot was verified on 2026-09-09; maintainers should refresh it through
-the repository's normal model-spec sync process. It describes the default
-ordinary-session allow-list. An Agent may expose a
-smaller subset through `allowedModels`; never call a model that is not in the
-active Agent's allow-list. Use the public model ids in the table. The Gateway
-maps `seedance_2_0[_fast]` to `spark_dance_v2_0[_fast]`; never pass a `spark_*`
+For ordinary image requests, use exactly `microsoft_gpt_image_2_5_flare`.
+For image edits, use exactly `microsoft_gpt_image_2_5_flare_edit`.
+The production catalog currently enables only these two models. All other
+models described below are historical parameter references, not permission to
+call them. Never substitute GPT Image 2, Seedream, video, or audio models when
+Flare fails or is unavailable. Report the operation status instead. The active
+runtime allow-list is authoritative; a model mentioned in an old conversation
+or example is not an enabled model.
+
+## Model reference catalog
+
+The active allow-list is read from marketplace at generation time and excludes
+retired entries. Model availability can change without a Desktop release.
+The reference table below also documents historical models; it does not enable
+them. Apply the active model policy above before using any reference. An Agent may expose a smaller
+subset through `allowedModels`; never call a model that is not in the active
+Agent's allow-list. Use the public model ids in the table. The Gateway maps
+`seedance_2_0[_fast]` to `spark_dance_v2_0[_fast]`; never pass a `spark_*`
 id to `media_generate`. `volces_seedream_5` is sent as-is.
 
 | Model | Output | Best use | Required input | Reference input |
 | --- | --- | --- | --- | --- |
-| `microsoft_gpt_image_2` | image | New high-quality image | `prompt` | No. Do not send `image` or `images`. |
-| `microsoft_gpt_image_2_edit` | image | Default editor: edit, inpaint, or outpaint existing images | `prompt`, `images` (array) and `image` (string or array) | Yes. Same sources on both fields. Never only one of them. |
+| `microsoft_gpt_image_2_5_flare` | image | Default: new high-quality image | `prompt` | No. Do not send `image` or `images`. |
+| `microsoft_gpt_image_2_5_flare_edit` | image | Default editor: edit, inpaint, or outpaint existing images | `prompt`, `images` (array) and `image` (string or array) | Yes. Same sources on both fields. Never only one of them. |
+| `microsoft_gpt_image_2` | image | Previous-generation text-to-image | `prompt` | No. Do not send `image` or `images`. |
+| `microsoft_gpt_image_2_edit` | image | Previous-generation editor | `prompt`, `images` (array) and `image` (string or array) | Yes. Same sources on both fields. Never only one of them. |
 | `volces_seedream_5` | image | Text-to-image or image-guided Seedream generation | `prompt` | Optional `image` (string or array). Never `images`. |
 | `midjourney_remove_background` | image | Cut out a subject with transparent background | `imgUrl` | Yes, one URL |
 | `seedance_2_0` | video | Seedance 2.0 multimodal video | `content` | Text/image/video/audio |
 | `seedance_2_0_fast` | video | Faster Seedance 2.0 iteration | `content` | Text/image/video/audio |
 | `mureka_song_generator` | audio | Song and music generation | `lyrics` | Optional melody/reference/vocal |
 
-This allow-list contains four image operations, two video models, and one audio
-model (seven public ids). Audio currently means song/music generation through
-Mureka; this Gateway does not currently expose text-to-speech, speech cloning,
-or narration models.
-Do not call `gpt_image_1_5_edit`, `gpt_image_2`, `gpt_image_2_edit`, or
-`seedream_5_0`; those ids are not the runtime public ids.
+The reference catalog describes ten public ids: seven image operations, two video models, and
+one audio model. `gpt_image_1_5_edit` is one of the image operations but is not
+documented here; prefer the Flare editor. Audio currently means song/music
+generation through Mureka; this Gateway does not currently expose text-to-speech,
+speech cloning, or narration models.
 
-All eight APIs are asynchronous. `media_generate` submits the request and
+Do not call `gpt_image_2`, `gpt_image_2_edit`, or `seedream_5_0`; those ids are
+not the runtime public ids.
+
+Every model is asynchronous. `media_generate` submits the request and
 polls until a terminal result; use `media_task` only to recover a task that was
 already created.
 
@@ -129,12 +145,22 @@ onto another.
 
 | Model | Reference field | Shape |
 | --- | --- | --- |
+| `microsoft_gpt_image_2_5_flare` | none | Text-to-image only. Omit both `image` and `images`. |
+| `microsoft_gpt_image_2_5_flare_edit` | `images` and `image` | Same 1-16 sources on both fields. `images` is always an array. `image` is a string for one source and an array for two or more. Do not send only one field. |
 | `microsoft_gpt_image_2` | none | Text-to-image only. Omit both `image` and `images`. |
 | `microsoft_gpt_image_2_edit` | `images` and `image` | Same 1-16 sources on both fields. `images` is always an array. `image` is a string for one source and an array for two or more. Do not send only one field. |
 | `volces_seedream_5` | `image` | Optional. One source is a string; multiple sources are a JSON array on the same field. Never send `images`. |
 | `midjourney_remove_background` | `imgUrl` | One HTTPS URL string. |
 
-**`microsoft_gpt_image_2` (new image)**
+Follow the selected model's parameter shapes exactly. Local validation is not
+a substitute for the provider's contract; a rejected field may be reported as
+a provider error.
+
+**`microsoft_gpt_image_2_5_flare` / `microsoft_gpt_image_2` (new image)**
+
+`microsoft_gpt_image_2_5_flare` is the default for a new image;
+`microsoft_gpt_image_2` is the previous generation. Both take the same
+parameters.
 
 - Required: `prompt` (string, max 32,000 characters).
 - This model is text-to-image only. Do not send `image` or `images`.
@@ -150,18 +176,20 @@ onto another.
 Example:
 
 ```json
-{"command":"media_generate","input":{"model":"microsoft_gpt_image_2","params":{"prompt":"A clean editorial product photo of a red ceramic vase","size":"1024x1024","quality":"high","output_format":"png"}}}
+{"command":"media_generate","input":{"model":"microsoft_gpt_image_2_5_flare","params":{"prompt":"A clean editorial product photo of a red ceramic vase","size":"1024x1024","quality":"high","output_format":"png"}}}
 ```
 
-**`microsoft_gpt_image_2_edit` (default edit / inpaint / outpaint)**
+**`microsoft_gpt_image_2_5_flare_edit` / `microsoft_gpt_image_2_edit` (edit / inpaint / outpaint)**
 
-Use this model for any request that edits, restyles, recolors, inpaints, or
-outpaints an existing image.
+`microsoft_gpt_image_2_5_flare_edit` is the default editor.
+`microsoft_gpt_image_2_edit` is the previous generation and takes the same
+parameters. Use one of them for any request that edits, restyles, recolors,
+inpaints, or outpaints an existing image.
 
-The Gateway checks `params.images` as an array before send. The provider
-reads `params.image`. Send the same source list on both fields in one call.
-Do not send only `images`. Do not send only `image`. Do not invent `image[0]`.
-Do not copy this dual-field pattern onto Seedream or GPT Image 2 generate.
+The provider reads `params.image`. Send the same source list on both fields in
+one call. Do not send only `images`. Do not send only `image`. Do not invent
+`image[0]`. Do not copy this dual-field pattern onto Seedream or onto the
+generate models.
 
 - Required: `prompt`, `images`, and `image`.
 - `images` is always a JSON array of 1-16 strings, even for one source.
@@ -171,15 +199,14 @@ Do not copy this dual-field pattern onto Seedream or GPT Image 2 generate.
 - Each source is a public HTTPS URL (including the durable `cdnUrl` returned
   by `media_upload`) or raw Base64 image data. Pass Base64 without a
   `data:image/...;base64,` prefix. Local paths, `http://` URLs, and data URIs
-  fail the Gateway check.
+  are not valid sources; the provider rejects them rather than the Gateway.
 - For a Session-workspace file, a temporary URL, or a payload larger than the
   active Gateway parameter budget, call `media_upload` first and put the
   returned `cdnUrl` into both fields.
 - If the provider returns `image is required`, retry the same call with
-  `image` added; do not drop `images`. If the Gateway returns that `images`
-  must contain 1 through 16 entries, retry with `images` as an array; do not
-  drop `image`. Do not fall back to `volces_seedream_5` unless the user asked
-  for Seedream.
+  `image` added; do not drop `images`. If it rejects the reference count, send
+  `images` as an array of 1-16 entries; do not drop `image`. Do not fall back to
+  `volces_seedream_5` unless the user asked for Seedream.
 - Optional `mask` is an object with `file_id` or `image_url`; when omitted,
   the whole input image may be edited. The mask should match the source image
   dimensions/format and include an alpha channel.
@@ -193,14 +220,14 @@ Single-image example (one source: `images` is a one-element array, `image`
 is the same string):
 
 ```json
-{"command":"media_generate","input":{"model":"microsoft_gpt_image_2_edit","params":{"prompt":"Change the color scheme to red","images":["https://cdn.example/source.png"],"image":"https://cdn.example/source.png"}}}
+{"command":"media_generate","input":{"model":"microsoft_gpt_image_2_5_flare_edit","params":{"prompt":"Change the color scheme to red","images":["https://cdn.example/source.png"],"image":"https://cdn.example/source.png"}}}
 ```
 
 Multi-image example (two or more sources: both fields are arrays, same
 order):
 
 ```json
-{"command":"media_generate","input":{"model":"microsoft_gpt_image_2_edit","params":{"prompt":"Combine the product from the first image with the lighting of the second","images":["https://cdn.example/product.png","https://cdn.example/lighting.png"],"image":["https://cdn.example/product.png","https://cdn.example/lighting.png"]}}}
+{"command":"media_generate","input":{"model":"microsoft_gpt_image_2_5_flare_edit","params":{"prompt":"Combine the product from the first image with the lighting of the second","images":["https://cdn.example/product.png","https://cdn.example/lighting.png"],"image":["https://cdn.example/product.png","https://cdn.example/lighting.png"]}}}
 ```
 
 **`volces_seedream_5` (Seedream image)**
